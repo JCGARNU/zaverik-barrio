@@ -17,8 +17,7 @@ export default async function Colonias() {
     <div style={{ ["--brand" as string]: business.primary_color }}>
       <PanelHeader business={business} session={session} active="colonias" />
       <main className="wrap wide">
-        <h1>Colonias de entrega</h1>
-        <p className="muted" style={{ marginTop: 0 }}>Tus clientes escriben su código postal y solo ven las colonias de esa zona donde entregas.</p>
+        <p className="muted">Tus clientes escriben su código postal y solo ven las colonias de esa zona donde entregas.</p>
         <div className="grid2">
           <section>
             {hoods.map((h) => (

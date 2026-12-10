@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { saveHoodAction, type HoodState } from "@/app/actions/staff";
+import { usePostal } from "@/components/use-postal";
 
 const D = ["D", "L", "M", "M", "J", "V", "S"];
 const DN = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -18,6 +19,11 @@ export default function HoodForm({ init, onDone, title }: { init: HoodInit; onDo
     ? init.windows.map((w) => ({ weekdays: w.weekdays, start: w.start, end: w.end, maxOrders: w.max_orders ? String(w.max_orders) : "" }))
     : [{ weekdays: [1, 2, 3, 4, 5, 6], start: "10:00", end: "12:00", maxOrders: "8" }]);
   const [active, setActive] = useState(init.active);
+  const [cp, setCp] = useState(init.postal_code ?? "");
+  const [name, setName] = useState(init.name);
+  const { info, status } = usePostal(cp);
+  const fold = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const valid = Boolean(info?.settlements.some((x) => fold(x.name) === fold(name)));
   useEffect(() => { if (state.ok) onDone?.(); }, [state.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (i: number, patch: Partial<Win>) => setWins(wins.map((w, j) => (j === i ? { ...w, ...patch } : w)));
@@ -34,10 +40,28 @@ export default function HoodForm({ init, onDone, title }: { init: HoodInit; onDo
       <input type="hidden" name="active" value={active ? "on" : "off"} />
       <input type="hidden" name="fromRequest" value={init.fromRequest ?? ""} />
       <div className="row wrap-row">
-        <div className="grow"><label htmlFor={`n-${init.id ?? "new"}`}>Colonia</label><input id={`n-${init.id ?? "new"}`} name="name" defaultValue={init.name} required /></div>
-        <div style={{ width: 130 }}><label htmlFor={`cp-${init.id ?? "new"}`}>Código postal</label><input id={`cp-${init.id ?? "new"}`} name="postalCode" inputMode="numeric" maxLength={5} defaultValue={init.postal_code ?? ""} /></div>
+        <div style={{ width: 150 }}><label htmlFor={`cp-${init.id ?? "new"}`}>Código postal</label>
+          <input id={`cp-${init.id ?? "new"}`} name="postalCode" inputMode="numeric" maxLength={5} required value={cp}
+            onChange={(e) => setCp(e.target.value.replace(/\D/g, ""))} placeholder="5 dígitos" /></div>
         <div style={{ width: 120 }}><label htmlFor={`f-${init.id ?? "new"}`}>Envío ($)</label><input id={`f-${init.id ?? "new"}`} name="fee" inputMode="decimal" defaultValue={init.fee} /></div>
       </div>
+      {status === "notfound" && <div className="alert bad small">El código postal {cp} no existe.</div>}
+      {info && <div className="small muted" style={{ marginTop: 4 }}>{info.municipality}, {info.state} · {info.settlements.length} colonias oficiales</div>}
+      <input type="hidden" name="name" value={name} />
+      {info && (
+        <>
+          <div className="label-like" style={{ marginTop: 10 }}>Elige la colonia</div>
+          <div className="chips wrap-chips" role="radiogroup" aria-label="Colonia oficial">
+            {info.settlements.map((x) => (
+              <button type="button" key={x.name} role="radio" aria-checked={fold(name) === fold(x.name)}
+                className={`chip ${fold(name) === fold(x.name) ? "on" : ""}`} onClick={() => setName(x.name)}>
+                {x.name}{x.kind !== "Colonia" ? <span className="small" style={{ opacity: 0.7 }}> · {x.kind}</span> : null}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {!info && name && <div className="small" style={{ marginTop: 8 }}>Colonia: <b>{name}</b></div>}
       <div className="label-like" style={{ marginTop: 14 }}>Horarios de entrega</div>
       {wins.map((w, i) => (
         <div key={i} className="card soft" style={{ padding: 12 }}>
@@ -59,7 +83,7 @@ export default function HoodForm({ init, onDone, title }: { init: HoodInit; onDo
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} style={{ width: 22, height: 22 }} />
         Entregamos en esta colonia
       </label>
-      <div style={{ marginTop: 12 }}><button className="btn" disabled={pending}>{pending ? "Guardando…" : "Guardar colonia"}</button></div>
+      <div style={{ marginTop: 12 }}><button className="btn" disabled={pending || !valid}>{pending ? "Guardando…" : valid ? `Guardar ${name}` : "Elige la colonia"}</button></div>
     </form>
   );
 }

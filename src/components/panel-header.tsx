@@ -1,44 +1,29 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import type { Business } from "@/core/business";
-import { SESSION_COOKIE, type Session } from "@/lib/auth";
-import { BusinessLogo, Icon } from "./brand";
+import type { Session } from "@/lib/auth";
+import { Icon } from "./brand";
 
-async function logout() {
-  "use server";
-  (await cookies()).delete(SESSION_COOKIE);
-  redirect("/panel/login");
-}
+const TITLES: Record<string, string> = {
+  calendario: "Calendario", clientes: "Clientes", colonias: "Colonias", reparto: "Reparto", qr: "QR para pedir",
+  negocio: "Mi negocio", alertas: "Alertas de consumo", resumen: "Resumen del día", repartidores: "Repartidores",
+  hoy: "Pedidos de hoy", pendientes: "Pendientes de asignar", programados: "Programados", entregados: "Entregados",
+  nuevo: "Nuevo cliente", importar: "Subir lista de clientes",
+};
 
-const LINKS = [
-  { href: "/panel", label: "Calendario", icon: "calendar", key: "calendario" },
-  { href: "/panel/clientes", label: "Clientes", icon: "user", key: "clientes" },
-  { href: "/panel/colonias", label: "Colonias", icon: "map", key: "colonias" },
-  { href: "/repartidor", label: "Reparto", icon: "truck", key: "reparto" },
-  { href: "/panel/qr", label: "QR", icon: "qr", key: "qr" },
-  { href: "/panel/negocio", label: "Negocio", icon: "whats", key: "negocio" },
-];
-
-export default function PanelHeader({ business, session, active }: { business: Business; session: Session; active: string }) {
+/** Barra de las pantallas internas: regresar al menú y título grande. */
+export default function PanelHeader({ business, session, active, title, sub }: {
+  business: Business; session: Session; active: string; title?: string; sub?: string;
+}) {
+  const home = session.role === "driver" ? "/repartidor" : "/panel";
   return (
-    <header className="topbar noprint">
-      <div className="wrap wide" style={{ paddingTop: 10, paddingBottom: 10 }}>
-        <div className="row" style={{ gap: 10 }}>
-          <BusinessLogo logoUrl={business.logo_url} color={business.primary_color} size={36} />
-          <strong>{business.name}</strong>
+    <header className="subtop noprint" style={{ ["--brand" as string]: business.primary_color }}>
+      <div className="wrap wide">
+        <div className="row between">
+          <Link href={home} className="back"><Icon name="back" />Menú</Link>
+          <span className="small" style={{ opacity: 0.85 }}>{business.name}</span>
         </div>
-        <nav className="nav" aria-label="Secciones del panel">
-          {LINKS.map((l) => (
-            <Link key={l.key} href={l.href} className={active === l.key ? "on" : ""} aria-current={active === l.key ? "page" : undefined}>
-              <Icon name={l.icon} />{l.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="row small">
-          <span>{session.name}</span>
-          <form action={logout}><button className="btn sm ghost" style={{ color: "#fff" }}>Salir</button></form>
-        </div>
+        <h1>{title ?? TITLES[active] ?? ""}</h1>
+        {sub && <div className="small" style={{ opacity: 0.9 }}>{sub}</div>}
       </div>
     </header>
   );

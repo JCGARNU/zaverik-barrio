@@ -11,7 +11,7 @@ export type StopOrder = {
   total_cents: number; payment_method: string; payment_status: string; items: { name: string; qty: number }[];
 };
 
-export default function Stop({ o, kind }: { o: StopOrder; kind: "mine" | "free" | "done" }) {
+export default function Stop({ o, kind, readOnly = false }: { o: StopOrder; kind: "mine" | "free" | "done"; readOnly?: boolean }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
@@ -49,7 +49,14 @@ export default function Stop({ o, kind }: { o: StopOrder; kind: "mine" | "free" 
           <a className="btn secondary" href={maps} target="_blank" rel="noopener noreferrer">Ver mapa</a></div>
       )}
 
-      {kind === "mine" && !closing && !failing && (
+      {kind === "mine" && readOnly && (
+        <div className="acts">
+          <span className="small muted">Programado para otro día.</span>
+          <a className="btn sm secondary" href={maps} target="_blank" rel="noopener noreferrer"><Icon name="pin" /> Mapa</a>
+        </div>
+      )}
+
+      {kind === "mine" && !readOnly && !closing && !failing && (
         <div className="acts">
           {o.delivery_status !== "out_for_delivery" ? (
             <button className="btn wa" disabled={pending} onClick={() => run(() => onTheWayAction(o.id))}><Icon name="whats" />Voy en camino</button>

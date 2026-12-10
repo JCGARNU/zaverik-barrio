@@ -85,7 +85,7 @@ export async function takeAction(orderId: string) {
   const { session, business } = await requireStaff([...ALL]);
   try {
     await withBusiness(business.id, (tx) => takeOrder(tx, business, orderId, session.userId));
-    revalidatePath("/repartidor");
+    revalidatePath("/repartidor", "layout");
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -96,8 +96,8 @@ export async function onTheWayAction(orderId: string): Promise<{ waUrl?: string;
   const { session, business } = await requireStaff([...ALL]);
   try {
     const o = await withBusiness(business.id, (tx) => markOnTheWay(tx, business, orderId, session.userId));
-    revalidatePath("/repartidor");
-    revalidatePath("/panel");
+    revalidatePath("/repartidor", "layout");
+    revalidatePath("/panel", "layout");
     return { waUrl: waLink(o.customer_phone, onTheWayText(business, o.customer_name, session.name, o.folio)) };
   } catch (e) {
     return fail(e);
@@ -108,8 +108,8 @@ export async function closeAction(orderId: string, deliveredUnits: number, empti
   const { session, business } = await requireStaff([...ALL]);
   try {
     await withBusiness(business.id, (tx) => closeDelivery(tx, business, orderId, session.userId, { deliveredUnits, emptiesReceived, cashReceivedCents }));
-    revalidatePath("/repartidor");
-    revalidatePath("/panel");
+    revalidatePath("/repartidor", "layout");
+    revalidatePath("/panel", "layout");
     return { ok: true };
   } catch (e) {
     return fail(e);
@@ -120,8 +120,8 @@ export async function failAction(orderId: string, reason: string) {
   const { session, business } = await requireStaff([...ALL]);
   try {
     await withBusiness(business.id, (tx) => failDelivery(tx, business, orderId, session.userId, reason));
-    revalidatePath("/repartidor");
-    revalidatePath("/panel");
+    revalidatePath("/repartidor", "layout");
+    revalidatePath("/panel", "layout");
     return { ok: true };
   } catch (e) {
     return fail(e);

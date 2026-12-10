@@ -23,8 +23,8 @@ await page.getByRole("link", { name: "Programar entrega" }).click();
 // 2) Domicilio
 await page.getByLabel("Nombre").fill("María López");
 await page.getByLabel("Teléfono (10 dígitos)").fill("55 9876 5432");
-await page.getByLabel("Código postal (opcional)").fill("62000");
-await page.getByRole("radio", { name: "Centro" }).click();
+await page.getByLabel("Código postal").fill("62000");
+await page.getByRole("radio", { name: "Cuernavaca Centro" }).click();
 await page.getByLabel("Calle").fill("Calle Juárez");
 await page.getByLabel("Número").fill("45");
 await page.getByLabel("Referencias (opcional)").fill("Casa amarilla");
@@ -70,6 +70,7 @@ await owner.getByLabel("Correo").fill("dueno@aguaclara.demo");
 await owner.getByLabel("Contraseña").fill("demo1234");
 await owner.getByRole("button", { name: "Entrar" }).click();
 await owner.waitForURL(/\/panel$/);
+await owner.goto(`${BASE}/panel/calendario`);
 const orderDate = await page.evaluate(() => document.querySelector(".card strong")?.textContent ?? "");
 // Navega hasta la fecha del pedido (hoy o los próximos días)
 let card = owner.locator(`[data-folio="${folio}"]`);
@@ -95,6 +96,7 @@ await other.getByLabel("Correo").fill("dueno@manantial.demo");
 await other.getByLabel("Contraseña").fill("demo1234");
 await other.getByRole("button", { name: "Entrar" }).click();
 await other.waitForURL(/\/panel$/);
+await other.goto(`${BASE}/panel/calendario`);
 let seen = false;
 for (let i = 0; i < 7; i++) {
   if (await other.locator(`[data-folio="${folio}"]`).count()) seen = true;

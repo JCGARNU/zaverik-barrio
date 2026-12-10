@@ -74,17 +74,17 @@ describe("alta de clientes por el repartidor", () => {
   });
 
   it("lee la lista para importar", () => {
-    const rows = parseImport("Nombre, Teléfono, Colonia\nJuan Pérez, 5512345678, Centro, Morelos, 12, 2\n\nAna\t5598765432\tLas Flores\tRosal\t3");
+    const rows = parseImport("Nombre, Teléfono, Colonia\nJuan Pérez, 5512345678, Cuernavaca Centro, Morelos, 12, 2\n\nAna\t5598765432\tMaravillas\tRosal\t3");
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ name: "Juan Pérez", phone: "5512345678", colonia: "Centro", ext: "12", lent: 2 });
-    expect(rows[1]).toMatchObject({ name: "Ana", colonia: "Las Flores", street: "Rosal" });
+    expect(rows[0]).toMatchObject({ name: "Juan Pérez", phone: "5512345678", colonia: "Cuernavaca Centro", ext: "12", lent: 2 });
+    expect(rows[1]).toMatchObject({ name: "Ana", colonia: "Maravillas", street: "Rosal" });
   });
 });
 
 describe("colonias y lista de espera", () => {
   it("el dueño da de alta una colonia con CP y horario, y aparece en los horarios del cliente", async () => {
     const id = await withBusiness(agua.id, (tx) => saveNeighborhood(tx, agua, {
-      name: "Jardines del Sur", postalCode: "62290", feeCents: 500, active: true,
+      name: "Vista Hermosa", postalCode: "62290", feeCents: 500, active: true,
       windows: [{ weekdays: [1, 2, 3, 4, 5, 6], start: "11:00", end: "13:00", maxOrders: 5 }],
     }));
     const list = await withBusiness(agua.id, (tx) => listNeighborhoodsAdmin(tx));
@@ -96,9 +96,9 @@ describe("colonias y lista de espera", () => {
   });
 
   it("cambiar el horario cierra las ventanas viejas sin pedidos", async () => {
-    const id = (await withBusiness(agua.id, (tx) => listNeighborhoodsAdmin(tx))).find((n) => n.name === "Jardines del Sur")!.id;
+    const id = (await withBusiness(agua.id, (tx) => listNeighborhoodsAdmin(tx))).find((n) => n.name === "Vista Hermosa")!.id;
     await withBusiness(agua.id, (tx) => saveNeighborhood(tx, agua, {
-      id, name: "Jardines del Sur", postalCode: "62290", feeCents: 500, active: true,
+      id, name: "Vista Hermosa", postalCode: "62290", feeCents: 500, active: true,
       windows: [{ weekdays: [1, 2, 3, 4, 5, 6], start: "15:00", end: "17:00" }],
     }));
     const slots = await withBusiness(agua.id, (tx) => listSlots(tx, agua, { neighborhoodId: id, units: 1 }));
@@ -108,21 +108,32 @@ describe("colonias y lista de espera", () => {
 
   it("no permite dos colonias con el mismo nombre ni horarios al revés", async () => {
     await expect(withBusiness(agua.id, (tx) => saveNeighborhood(tx, agua, {
-      name: "Centro", feeCents: 0, active: true, windows: [{ weekdays: [1], start: "10:00", end: "11:00" }] }))).rejects.toThrow(/nombre/);
+      name: "cuernavaca centro", postalCode: "62000", feeCents: 0, active: true, windows: [{ weekdays: [1], start: "10:00", end: "11:00" }] }))).rejects.toThrow(/nombre/);
     await expect(withBusiness(agua.id, (tx) => saveNeighborhood(tx, agua, {
-      name: "Nueva", feeCents: 0, active: true, windows: [{ weekdays: [1], start: "12:00", end: "11:00" }] }))).rejects.toThrow(/horarios/);
+      name: "San Cristóbal", postalCode: "62230", feeCents: 0, active: true, windows: [{ weekdays: [1], start: "12:00", end: "11:00" }] }))).rejects.toThrow(/horarios/);
+  });
+
+  it("solo acepta colonias reales del catálogo de SEPOMEX", async () => {
+    const save = (name: string, postalCode: string) => withBusiness(agua.id, (tx) => saveNeighborhood(tx, agua, {
+      name, postalCode, feeCents: 0, active: false, windows: [] }));
+    await expect(save("Inventada", "62230")).rejects.toThrow(/no está en el código postal 62230/);
+    await expect(save("Maravillas", "00000")).rejects.toThrow(/no existe/);
+    await expect(save("Maravillas", "")).rejects.toThrow(/código postal/);
+    const id = await save("san cristobal", "62230"); // sin acento: se guarda con el nombre oficial
+    const n = (await withBusiness(agua.id, (tx) => listNeighborhoodsAdmin(tx))).find((x) => x.id === id)!;
+    expect(n).toMatchObject({ name: "San Cristóbal", municipality: "Cuernavaca", settlement_kind: "Colonia" });
   });
 
   it("los vecinos se anotan en lista de espera, agrupados y sin duplicar", async () => {
     await withBusiness(agua.id, async (tx) => {
-      await addCoverageRequest(tx, agua, { phone: "5553330001", postalCode: "62250", colonia: "lomas de la selva" });
-      await addCoverageRequest(tx, agua, { phone: "5553330001", postalCode: "62250", colonia: "lomas de la selva" });
+      await addCoverageRequest(tx, agua, { phone: "5553330001", postalCode: "62250", colonia: "tezontepec" });
+      await addCoverageRequest(tx, agua, { phone: "5553330001", postalCode: "62250", colonia: "tezontepec" });
     });
     const demand = await withBusiness(agua.id, (tx) => listCoverageDemand(tx));
-    const lomas = demand.find((d) => d.colonia.toLowerCase() === "lomas de la selva")!;
+    const lomas = demand.find((d) => d.colonia === "Tezontepec")!; // nombre oficial aunque lo escriban en minúsculas
     expect(lomas.requests).toBe(2); // 1 de la demo + 1 nuevo
     expect(await withBusiness(manantial.id, (tx) => listCoverageDemand(tx))).toHaveLength(0);
-    expect(await withBusiness(agua.id, (tx) => resolveCoverage(tx, "Lomas de la Selva"))).toBe(2);
+    expect(await withBusiness(agua.id, (tx) => resolveCoverage(tx, "Tezontepec"))).toBe(2);
   });
 });
 

@@ -89,7 +89,7 @@ describe("hito 1: pedido desde el celular visible en el calendario del dueño", 
     expect(verifyOrderAccessToken(res.order.id, res.orderToken)).toBe(true);
 
     const cal = await withBusiness(agua.id, (tx) => calendarForDate(tx, agua, date));
-    const centro = cal.neighborhoods.find((n) => n.name === "Centro")!;
+    const centro = cal.neighborhoods.find((n) => n.name === "Cuernavaca Centro")!;
     const win = centro.windows.find((w) => w.slot_id === slot.id)!;
     const seen = win.orders.find((o) => o.folio === res.order.folio)!;
     expect(seen).toBeTruthy();

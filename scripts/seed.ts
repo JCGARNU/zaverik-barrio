@@ -119,11 +119,11 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
   const luis = await user(ac, "Luis Gómez", "luis@aguaclara.demo", "driver", "5550303030");
 
   const LV = [1, 2, 3, 4, 5], LS = [1, 2, 3, 4, 5, 6];
-  const centro = await hood(ac, "Centro", 1, [
+  const centro = await hood(ac, "Cuernavaca Centro", 1, [
     { weekdays: LS, start: "10:00", end: "12:00", maxOrders: 8, maxUnits: 20 },
     { weekdays: LS, start: "16:00", end: "18:00", maxOrders: 8, maxUnits: 20 },
   ], 0, "62000");
-  const flores = await hood(ac, "Las Flores", 2, [
+  const flores = await hood(ac, "Maravillas", 2, [
     { weekdays: LV, start: "09:00", end: "11:00", maxOrders: 3, maxUnits: 8 },
     { weekdays: LV, start: "12:00", end: "14:00", maxOrders: 6, maxUnits: 15 },
     { weekdays: [...LV, 6], start: "17:00", end: "19:00", maxOrders: 6, maxUnits: 15 },
@@ -143,7 +143,7 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
   const ernestoTienda = await address(ac, ernesto, "Calle Rosal", "5-B", flores, "Abarrotes Ruiz, cortina blanca", "Negocio");
   const lupita = await customer(ac, "Guadalupe Torres", "5551110003"); // sin historial
   const lupitaCasa = await address(ac, lupita, "Calle Morelos", "77", centro, null);
-  const carlos = await customer(ac, "Carlos Medina", "5551110004", 2);    // con envase pendiente
+  const carlos = await customer(ac, "Carlos Medina", "5551110004", 2, "web", 7);    // con envase pendiente
   const carlosCasa = await address(ac, carlos, "Calle Tulipán", "9", flores, "Frente al parque");
   const sofia = await customer(ac, "Sofía Vargas", "5551110005", 1);
   const sofiaCasa = await address(ac, sofia, "Calle Allende", "301", centro, "Departamento 4");
@@ -171,9 +171,14 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
   await order({ ...base, c: carlos, a: carlosCasa, hoodId: flores, date: "2026-11-27", start: "17:00", qty: 2, empties: 1, deposit: 80,
     status: "delivered", pay: "cash", payStatus: "cash_received", channel: "web", source: "qr", driver: luis, delivered: 2, returned: 1 });
 
+  // Cada colonia tiene su repartidor (recibe las alertas de consumo de esa colonia).
+  await client.query("UPDATE neighborhoods SET driver_id = $2, municipality = 'Cuernavaca', settlement_kind = 'Colonia' WHERE id = $1", [centro, pedro]);
+  await client.query("UPDATE neighborhoods SET driver_id = $2, municipality = 'Cuernavaca', settlement_kind = 'Fraccionamiento' WHERE id = $1", [flores, luis]);
+  await client.query("UPDATE customers SET habit_set_by = 'driver', habit_set_at = '2026-11-20', usual_units = 2 WHERE business_id = $1 AND reorder_days IS NOT NULL", [ac]);
+
   // Vecinos en lista de espera (colonias donde aún no se entrega).
-  for (const [phone, cp, col] of [["5552220001", "62290", "Jardines del Sur"], ["5552220002", "62290", "Jardines del Sur"],
-    ["5552220003", "62290", "Jardines del Sur"], ["5552220004", "62250", "Lomas de la Selva"]]) {
+  for (const [phone, cp, col] of [["5552220001", "62290", "Vista Hermosa"], ["5552220002", "62290", "Vista Hermosa"],
+    ["5552220003", "62290", "Vista Hermosa"], ["5552220004", "62250", "Tezontepec"]]) {
     await client.query("INSERT INTO coverage_requests (business_id, phone, postal_code, colonia) VALUES ($1,$2,$3,$4)", [ac, phone, cp, col]);
   }
 
@@ -192,7 +197,7 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
       status: "cancelled", pay: "cash", payStatus: "pending", channel: "web", cancelReason: "Ya compró en la tienda" });
   }
 
-  // Mañana: una ventana llena (Las Flores 9 a 11, cupo de 3 pedidos) si mañana es lunes a viernes;
+  // Mañana: una ventana llena (Maravillas 9 a 11, cupo de 3 pedidos) si mañana es lunes a viernes;
   // si no, se llena la próxima ventana de 9 a 11 disponible.
   let fullDate = addDays(today, 1);
   while (![1, 2, 3, 4, 5].includes(weekday(fullDate))) fullDate = addDays(fullDate, 1);
@@ -230,7 +235,7 @@ async function main() {
   const r = await seed(client);
   await client.query("COMMIT");
   await client.end();
-  console.log(`Demo cargada (hoy ${r.today}). Ventana llena: Las Flores 9 a 11 el ${r.fullDate}.`);
+  console.log(`Demo cargada (hoy ${r.today}). Ventana llena: Maravillas 9 a 11 el ${r.fullDate}.`);
   console.log(`Panel: dueno@aguaclara.demo / ${DEMO_PASSWORD}   ·   Segundo comercio: dueno@manantial.demo / ${DEMO_PASSWORD}`);
 }
 

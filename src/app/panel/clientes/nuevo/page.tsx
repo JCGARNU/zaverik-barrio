@@ -12,7 +12,7 @@ export default async function NewCustomer() {
   const hoods = await withBusiness(business.id, (tx) => listNeighborhoods(tx));
   return (
     <div style={{ ["--brand" as string]: business.primary_color }}>
-      <PanelHeader business={business} session={session} active="clientes" />
+      <PanelHeader business={business} session={session} active="nuevo" />
       <main className="wrap">
         <Link href="/panel/clientes" className="small">← Clientes</Link>
         <h1>Nuevo cliente</h1>

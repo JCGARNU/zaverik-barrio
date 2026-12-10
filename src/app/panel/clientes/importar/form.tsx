@@ -13,7 +13,7 @@ export default function ImportForm({ colonias }: { colonias: string[] }) {
         <p className="mono small" style={{ background: "#f4f7fa", padding: 10, borderRadius: 8 }}>Nombre, Teléfono, Colonia, Calle, Número, Garrafones prestados</p>
         <p className="small muted">Colonias que tienes: {colonias.join(", ")}. Si copias desde Excel, las columnas se separan solas.</p>
         <label htmlFor="t">Lista de clientes</label>
-        <textarea id="t" name="text" rows={10} placeholder={"Rosa Pérez, 5512345678, Centro, Hidalgo, 12, 2\nJuan Díaz, 5598765432, Las Flores, Rosal, 3, 1"} />
+        <textarea id="t" name="text" rows={10} placeholder={"Rosa Pérez, 5512345678, Cuernavaca Centro, Hidalgo, 12, 2\nJuan Díaz, 5598765432, Maravillas, Rosal, 3, 1"} />
         <div style={{ marginTop: 12 }}><button className="btn" disabled={pending}>{pending ? "Subiendo…" : "Subir clientes"}</button></div>
       </form>
       {state.error && <div className="alert bad">{state.error}</div>}

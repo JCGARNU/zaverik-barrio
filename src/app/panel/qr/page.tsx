@@ -11,7 +11,7 @@ export default async function QrPage() {
   const svg = await QRCode.toString(url, { type: "svg", margin: 1, width: 320, color: { dark: "#14212b" } });
   return (
     <main className="wrap center stack">
-      <div className="noprint" style={{ textAlign: "left" }}><Link href="/panel">← Panel</Link></div>
+      <div className="noprint" style={{ textAlign: "left" }}><Link href="/panel">← Menú</Link></div>
       <h1>{business.name}</h1>
       <p style={{ fontSize: "1.3rem", fontWeight: 700 }}>Pide tu agua aquí</p>
       <div style={{ maxWidth: 320, margin: "0 auto" }} dangerouslySetInnerHTML={{ __html: svg }} />

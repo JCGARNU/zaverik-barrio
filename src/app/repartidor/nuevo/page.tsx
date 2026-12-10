@@ -16,13 +16,15 @@ export default async function DriverNewCustomer() {
     const { rows } = await tx.query(
       `SELECT a.neighborhood_id, count(*) AS n FROM orders o JOIN addresses a ON a.id = o.address_id
        WHERE o.delivery_date = $1 AND o.driver_id = $2 GROUP BY a.neighborhood_id ORDER BY n DESC`, [today, session.userId]);
-    return { hoods, preferred: rows.map((r: any) => r.neighborhood_id as string) };
+    const { rows: own } = await tx.query("SELECT id FROM neighborhoods WHERE driver_id = $1 AND active ORDER BY name", [session.userId]);
+    const preferred = [...new Set([...rows.map((r: any) => r.neighborhood_id as string), ...own.map((r: any) => r.id as string)])];
+    return { hoods, preferred };
   });
   return (
     <div style={{ ["--brand" as string]: business.primary_color }}>
       <header className="driver-top">
         <div className="wrap">
-          <Link href="/repartidor" className="small">← Mi ruta</Link>
+          <Link href="/repartidor" className="small">← Menú</Link>
           <h1 style={{ margin: "6px 0 0" }}>Nuevo cliente</h1>
           <div className="small" style={{ opacity: 0.85 }}>Regístralo en la puerta en menos de un minuto.</div>
         </div>

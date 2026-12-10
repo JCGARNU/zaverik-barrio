@@ -8,8 +8,13 @@ import { customerCookie, readSession, SESSION_COOKIE, type Session } from "@/lib
 export async function requireStaff(roles: Session["role"][] = ["owner", "manager"]): Promise<{ session: Session; business: Business }> {
   const session = readSession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!session || !roles.includes(session.role)) redirect("/panel/login");
-  const business = await withBusiness(session.businessId, (tx) => getBusinessById(tx, session.businessId));
-  if (!business) redirect("/panel/login");
+  const found = await withBusiness(session.businessId, async (tx) => {
+    // Un repartidor dado de baja pierde el acceso aunque tenga la sesión abierta.
+    const { rows } = await tx.query("SELECT 1 FROM app_users WHERE id = $1 AND active", [session.userId]);
+    return rows[0] ? getBusinessById(tx, session.businessId) : null;
+  });
+  if (!found) redirect("/panel/login");
+  const business = found;
   return { session, business };
 }
 

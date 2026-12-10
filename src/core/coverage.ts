@@ -3,20 +3,23 @@ import { localNow } from "@/lib/format";
 import type { Business } from "./business";
 import { normalizePhone } from "./customers";
 import { DomainError } from "./errors";
+import { findSettlement, lookupPostalCode } from "./postal";
 
 export type WindowInput = { weekdays: number[]; start: string; end: string; maxOrders?: number | null };
 
 export type NeighborhoodAdmin = {
   id: string; name: string; postal_code: string | null; delivery_fee_cents: number; active: boolean;
+  municipality: string | null; settlement_kind: string | null; driver_id: string | null; driver_name: string | null;
   customers: number;
   windows: { start: string; end: string; max_orders: number | null; weekdays: number[] }[];
 };
 
 export async function listNeighborhoodsAdmin(tx: Tx): Promise<NeighborhoodAdmin[]> {
   const { rows } = await tx.query(
-    `SELECT n.id, n.name, n.postal_code, n.delivery_fee_cents, n.active,
+    `SELECT n.id, n.name, n.postal_code, n.delivery_fee_cents, n.active, n.municipality, n.settlement_kind,
+            n.driver_id, u.name AS driver_name,
             (SELECT count(DISTINCT a.customer_id)::int FROM addresses a WHERE a.neighborhood_id = n.id) AS customers
-     FROM neighborhoods n ORDER BY n.active DESC, n.sort, n.name`);
+     FROM neighborhoods n LEFT JOIN app_users u ON u.id = n.driver_id ORDER BY n.active DESC, n.sort, n.name`);
   const { rows: t } = await tx.query(
     `SELECT neighborhood_id, to_char(start_time,'HH24:MI') AS start, to_char(end_time,'HH24:MI') AS end, max_orders,
             array_agg(weekday ORDER BY weekday) AS weekdays
@@ -31,11 +34,18 @@ const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 export async function saveNeighborhood(tx: Tx, business: Business, input: {
   id?: string | null; name: string; postalCode?: string | null; feeCents: number; active: boolean; windows: WindowInput[];
 }): Promise<string> {
-  const name = String(input.name ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
-  const cp = String(input.postalCode ?? "").trim() || null;
+  let name = String(input.name ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+  const cp = String(input.postalCode ?? "").trim();
   const fee = Math.max(0, Math.round(Number(input.feeCents) || 0));
-  if (name.length < 2) throw new DomainError("invalid_input", "Escribe el nombre de la colonia.");
-  if (cp && !/^[0-9]{5}$/.test(cp)) throw new DomainError("invalid_input", "El código postal tiene 5 dígitos.");
+  if (!/^[0-9]{5}$/.test(cp)) throw new DomainError("invalid_input", "Escribe el código postal (5 dígitos).");
+  if (name.length < 2) throw new DomainError("invalid_input", "Elige la colonia.");
+  // Solo colonias reales: el nombre debe existir en ese código postal según SEPOMEX.
+  const real = await findSettlement(cp, name);
+  if (!real) {
+    if (!(await lookupPostalCode(cp))) throw new DomainError("invalid_input", `El código postal ${cp} no existe. Revísalo.`);
+    throw new DomainError("invalid_input", `"${name}" no está en el código postal ${cp}. Elige una colonia de la lista.`);
+  }
+  name = real.name;
   const windows = (input.windows ?? []).filter((w) => w.weekdays?.length);
   for (const w of windows) {
     if (!HHMM.test(w.start) || !HHMM.test(w.end) || w.end <= w.start) {
@@ -48,14 +58,15 @@ export async function saveNeighborhood(tx: Tx, business: Business, input: {
   try {
     if (id) {
       const { rowCount } = await tx.query(
-        "UPDATE neighborhoods SET name = $2, postal_code = $3, delivery_fee_cents = $4, active = $5 WHERE id = $1",
-        [id, name, cp, fee, input.active]);
+        `UPDATE neighborhoods SET name = $2, postal_code = $3, delivery_fee_cents = $4, active = $5, municipality = $6, settlement_kind = $7
+         WHERE id = $1`,
+        [id, name, cp, fee, input.active, real.info.municipality, real.kind]);
       if (!rowCount) throw new DomainError("not_found", "Colonia no encontrada.");
     } else {
       const { rows } = await tx.query(
-        `INSERT INTO neighborhoods (business_id, name, postal_code, delivery_fee_cents, active, sort)
-         VALUES ($1, $2, $3, $4, $5, (SELECT coalesce(max(sort), 0) + 1 FROM neighborhoods)) RETURNING id`,
-        [business.id, name, cp, fee, input.active]);
+        `INSERT INTO neighborhoods (business_id, name, postal_code, delivery_fee_cents, active, sort, municipality, settlement_kind)
+         VALUES ($1, $2, $3, $4, $5, (SELECT coalesce(max(sort), 0) + 1 FROM neighborhoods), $6, $7) RETURNING id`,
+        [business.id, name, cp, fee, input.active, real.info.municipality, real.kind]);
       id = rows[0].id as string;
     }
   } catch (e: any) {
@@ -95,10 +106,11 @@ export async function addCoverageRequest(tx: Tx, business: Business, input: {
   if (!/^[0-9]{10}$/.test(phone)) throw new DomainError("invalid_input", "Escribe un teléfono de 10 dígitos.");
   if (colonia.length < 2) throw new DomainError("invalid_input", "Escribe el nombre de tu colonia.");
   if (cp && !/^[0-9]{5}$/.test(cp)) throw new DomainError("invalid_input", "El código postal tiene 5 dígitos.");
+  const official = cp ? (await findSettlement(cp, colonia))?.name : undefined;
   await tx.query(
     `INSERT INTO coverage_requests (business_id, phone, postal_code, colonia, name) VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (business_id, phone, colonia) DO NOTHING`,
-    [business.id, phone, cp, colonia, String(input.name ?? "").trim().slice(0, 80) || null]);
+    [business.id, phone, cp, official ?? colonia, String(input.name ?? "").trim().slice(0, 80) || null]);
 }
 
 export type CoverageDemand = { colonia: string; postal_code: string | null; requests: number; last_at: string };

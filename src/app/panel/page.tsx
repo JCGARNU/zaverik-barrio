@@ -1,96 +1,69 @@
-import Link from "next/link";
-import { calendarForDate, dashboardSummary } from "@/core/calendar";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { countOpenAlerts, refreshAlerts } from "@/core/alerts";
+import { dashboardSummary } from "@/core/calendar";
+import { BusinessLogo } from "@/components/brand";
+import { MenuGrid } from "@/components/menu";
+import { SESSION_COOKIE } from "@/lib/auth";
 import { withBusiness } from "@/lib/db";
-import { addDays, CANAL, ESTADO_ENTREGA, ESTADO_PAGO, fechaRelativa, localNow, mxn, PAGO, ventana } from "@/lib/format";
+import { fechaRelativa, localNow, mxn } from "@/lib/format";
 import { requireStaff } from "@/lib/session";
-import Refresher from "./refresher";
-import PanelHeader from "@/components/panel-header";
 
 export const dynamic = "force-dynamic";
 
-const statusClass: Record<string, string> = {
-  delivered: "ok", cancelled: "bad", failed: "bad", partial: "warn", out_for_delivery: "brand", assigned: "", scheduled: "warn",
-};
+async function logout() {
+  "use server";
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/panel/login");
+}
 
-export default async function Panel({ searchParams }: { searchParams: Promise<{ fecha?: string }> }) {
+export default async function OwnerMenu() {
   const { session, business } = await requireStaff();
-  const { fecha } = await searchParams;
   const today = localNow(business.timezone).date;
-  const date = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : today;
-  const { summary, cal } = await withBusiness(business.id, async (tx) => ({
-    summary: await dashboardSummary(tx, today),
-    cal: await calendarForDate(tx, business, date),
-  }));
-  const recent = Date.now() - 15 * 60_000;
+  const d = await withBusiness(business.id, async (tx) => {
+    await refreshAlerts(tx, business, today);
+    const { rows: [x] } = await tx.query(
+      `SELECT (SELECT count(*)::int FROM customers) AS customers,
+              (SELECT count(*)::int FROM app_users WHERE role = 'driver' AND active) AS drivers,
+              (SELECT count(DISTINCT lower(colonia))::int FROM coverage_requests WHERE resolved_at IS NULL) AS waiting,
+              (SELECT coalesce(sum(units),0)::int FROM orders WHERE delivery_date = $1 AND delivery_status <> 'cancelled') AS units_today,
+              (SELECT count(*)::int FROM orders WHERE delivery_date = $1 AND delivery_status IN ('delivered','partial')) AS delivered,
+              (SELECT coalesce(sum(cash_received_cents),0)::int FROM orders WHERE delivery_date = $1) AS cash`, [today]);
+    return { sum: await dashboardSummary(tx, today), alerts: await countOpenAlerts(tx), ...x };
+  });
 
   return (
     <div style={{ ["--brand" as string]: business.primary_color }}>
-      <PanelHeader business={business} session={session} active="calendario" />
-
-      <main className="wrap wide">
-        <div className="kpis">
-          <div className="kpi"><div className="v">{summary.today}</div><div className="l">Pedidos de hoy</div></div>
-          <div className="kpi"><div className="v">{summary.unassigned}</div><div className="l">Pendientes de asignar</div></div>
-          <div className="kpi"><div className="v">{summary.onTheWay}</div><div className="l">En camino</div></div>
-          <div className="kpi"><div className="v">{summary.incidents}</div><div className="l">Con incidencia</div></div>
-          <div className="kpi"><div className="v">{summary.pendingPayments}</div><div className="l">Cobros pendientes · {mxn(summary.pendingPaymentsCents)}</div></div>
-        </div>
-
-        <div className="row between wrap-row" style={{ marginBottom: 12 }}>
-          <div className="row">
-            <Link className="btn sm secondary" href={`/panel?fecha=${addDays(date, -1)}`} aria-label="Día anterior">←</Link>
-            <h2 style={{ margin: 0 }}>Calendario · {fechaRelativa(date, today)}</h2>
-            <Link className="btn sm secondary" href={`/panel?fecha=${addDays(date, 1)}`} aria-label="Día siguiente">→</Link>
-            {date !== today && <Link className="small" href="/panel">Hoy</Link>}
-          </div>
-          <div className="row">
-            <span className="small">{cal.totals.orders} pedidos · {cal.totals.units} piezas · {mxn(cal.totals.totalCents)}</span>
-            <Refresher />
-          </div>
-        </div>
-
-        {cal.neighborhoods.length === 0 && <div className="card muted">No hay ventanas de entrega este día.</div>}
-        {cal.neighborhoods.map((n) => (
-          <section key={n.id} className="hood">
-            <h3>{n.name}</h3>
-            <div className="windows">
-              {n.windows.map((w) => {
-                const full = (w.max_orders != null && w.reserved_orders >= w.max_orders) || (w.max_units != null && w.reserved_units >= w.max_units);
-                return (
-                  <div key={w.slot_id} className={`win ${full ? "full" : ""}`} data-slot={w.slot_id}>
-                    <header>
-                      <strong>{ventana(w.start_time, w.end_time)}</strong>
-                      <span className="small mono">
-                        {w.reserved_orders}{w.max_orders != null ? `/${w.max_orders}` : ""} pedidos · {w.reserved_units}{w.max_units != null ? `/${w.max_units}` : ""} pzas
-                        {full && <> · <span className="badge bad">Llena</span></>}
-                        {w.closed && <> · <span className="badge">Cerrada</span></>}
-                      </span>
-                    </header>
-                    {w.orders.length === 0 && <div className="empty">Sin pedidos</div>}
-                    {w.orders.map((o) => (
-                      <div key={o.id} className={`ord ${o.delivery_status === "cancelled" ? "cancelled" : ""} ${Date.parse(o.created_at) > recent ? "new" : ""}`} data-folio={o.folio}>
-                        <div className="row between">
-                          <strong className="mono">{o.folio}</strong>
-                          <span className={`badge ${statusClass[o.delivery_status] ?? ""}`}>{ESTADO_ENTREGA[o.delivery_status]}</span>
-                        </div>
-                        <div>{o.customer_name} · {o.street} {o.ext_number}</div>
-                        <div className="row between small">
-                          <span className="muted">{o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")} · vacíos {o.empties_expected}</span>
-                          <strong className="mono">{mxn(o.total_cents)}</strong>
-                        </div>
-                        <div className="small muted">
-                          {PAGO[o.payment_method]} · {ESTADO_PAGO[o.payment_status]} · {CANAL[o.channel]}{o.source ? ` (${o.source})` : ""}
-                          {o.driver_name ? ` · ${o.driver_name}` : ""}
-                          {Date.parse(o.created_at) > recent && <> · <span className="badge warn">Nuevo</span></>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
+      <header className="driver-top">
+        <div className="wrap wide">
+          <div className="row between">
+            <div className="row" style={{ gap: 10 }}>
+              <BusinessLogo logoUrl={business.logo_url} color={business.primary_color} size={42} />
+              <div>
+                <div className="small" style={{ opacity: 0.85 }}>{business.name} · {fechaRelativa(today, today).split(",")[0]}</div>
+                <h1 style={{ margin: 0 }}>Hola, {session.name.split(" ")[0]}</h1>
+              </div>
             </div>
-          </section>
-        ))}
+            <form action={logout}><button className="btn sm ghost" style={{ color: "#fff" }}>Salir</button></form>
+          </div>
+        </div>
+      </header>
+      <main className="wrap wide">
+        <MenuGrid items={[
+          { href: "/panel/hoy", label: "Pedidos de hoy", icon: "list", tone: "brand", value: d.sum.today, hint: `${d.units_today} garrafones · ${d.delivered} entregados` },
+          { href: "/panel/pendientes", label: "Pendientes de asignar", icon: "inbox", tone: d.sum.unassigned ? "alert" : "plain",
+            value: d.sum.unassigned, hint: d.sum.unassigned ? "toca para asignar repartidor" : "todo asignado" },
+          { href: "/panel/alertas", label: "Alertas de consumo", icon: "bell", tone: d.alerts ? "alert" : "plain",
+            value: d.alerts, hint: d.alerts ? "clientes a los que ya les toca" : "nadie pendiente" },
+          { href: "/panel/calendario", label: "Calendario", icon: "calendar", hint: "colonias y horarios por día" },
+          { href: "/panel/reparto", label: "Reparto", icon: "truck", value: d.sum.onTheWay, hint: "en camino ahora" },
+          { href: "/panel/resumen", label: "Resumen del día", icon: "chart", value: mxn(d.cash), hint: "efectivo cobrado hoy" },
+          { href: "/panel/clientes", label: "Clientes", icon: "user", value: d.customers, hint: "registrar, subir lista, ligas" },
+          { href: "/panel/repartidores", label: "Repartidores", icon: "team", value: d.drivers, hint: "alta, baja y colonias" },
+          { href: "/panel/qr", label: "QR", icon: "qr", hint: "para que pidan solos" },
+          { href: "/panel/colonias", label: "Colonias", icon: "map", hint: d.waiting ? `${d.waiting} colonias en lista de espera` : "códigos postales y horarios" },
+          { href: "/panel/negocio", label: "Mi negocio", icon: "gear", hint: "nombre, WhatsApp, logo" },
+        ]} />
       </main>
     </div>
   );
