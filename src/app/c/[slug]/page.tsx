@@ -5,12 +5,14 @@ import { listNeighborhoods, listProducts } from "@/core/business";
 import { customerProfile } from "@/core/customers";
 import { listOrdersForCustomer } from "@/core/orders";
 import { quote } from "@/core/quote";
+import { WATER_FACTS, waterSummary } from "@/core/water";
 import { BusinessLogo, CustomerPhoto, Icon } from "@/components/brand";
 import { withBusiness } from "@/lib/db";
 import { ESTADO_ENTREGA, fechaRelativa, localNow, mxn, ventana } from "@/lib/format";
 import { businessFromSlug, currentCustomerId } from "@/lib/session";
 import Habit from "./habit";
 import OneTap from "./one-tap";
+import { HouseholdGoal, WaterFacts, WaterMonthCard } from "./tu-agua";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +58,8 @@ export default async function BusinessHome({ params, searchParams }: {
     }
     const next = [];
     if (!profile) for (const n of hoods) next.push({ hood: n, slot: await firstAvailableSlot(tx, business, n.id, 1) });
-    return { products, next, upcoming, profile, usual };
+    const water = profile ? await waterSummary(tx, profile.id, today) : null;
+    return { products, next, upcoming, profile, usual, water };
   });
 
   const main = data.products[0];
@@ -137,6 +140,16 @@ export default async function BusinessHome({ params, searchParams }: {
             <Link className="btn secondary" href={qq("programar")}>Programar entrega</Link>
           </>
         )}
+
+        {data.water && (
+          <section className="stack" aria-label="Tu agua">
+            {data.water.month && <WaterMonthCard m={data.water.month} />}
+            <HouseholdGoal slug={slug} initial={data.water.householdSize} unitLiters={data.water.unitLiters}
+              last30Liters={data.water.month ? data.water.month.last30Liters : null} />
+          </section>
+        )}
+
+        <WaterFacts facts={WATER_FACTS} start={Math.floor(Math.random() * WATER_FACTS.length)} />
 
         {p && <Habit slug={slug} days={p.reorder_days} units={p.usual_units} />}
 

@@ -52,7 +52,7 @@ export default function AlertCard({ a, today, showDriver }: { a: AlertCardData; 
         {showDriver && <> · {a.driver_name ? `Ruta de ${a.driver_name}` : "Colonia sin repartidor"}</>}
       </div>
       <div className="small" style={{ marginTop: 6 }}>
-        Pide cada <b>{a.cycle_days} días</b> {a.cycle_source === "declared" ? "(lo anotó el cliente o el repartidor)" : "(según sus pedidos)"}
+        Pide cada <b>{a.cycle_days} días</b> {a.cycle_source === "declared" ? "(lo anotó el cliente o el repartidor)" : a.cycle_source === "household" ? "(calculado por las personas en su casa)" : "(según sus pedidos)"}
         {a.usual_units ? <> · suele pedir <b>{a.usual_units}</b></> : null}
         {a.last_delivery ? <> · última entrega {a.last_delivery}</> : null}
         {a.units_lent ? <> · tiene {a.units_lent} envase{a.units_lent === 1 ? "" : "s"}</> : null}

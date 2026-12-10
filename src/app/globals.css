@@ -225,3 +225,25 @@ input:focus, select:focus, textarea:focus { outline: 3px solid color-mix(in srgb
 .cust-photo figcaption { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); white-space: nowrap;
   background: #fff; color: var(--ink); font-size: .74rem; font-weight: 650; padding: 4px 10px; border-radius: 999px; box-shadow: 0 4px 12px rgba(10,30,50,.18); }
 .cust-photo figcaption span { color: #f5a400; letter-spacing: -1px; }
+
+/* Plus "Tu agua" del cliente */
+.water h2 { margin-bottom: 6px; }
+.water-big { font-size: 2.1rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.water-unit { font-size: .85rem; font-weight: 500; }
+.water-bars { display: grid; gap: 8px; margin-top: 12px; }
+.water-bar { display: grid; grid-template-columns: 48px 1fr 52px; align-items: center; gap: 10px; }
+.water-n { text-align: right; font-variant-numeric: tabular-nums; }
+.water-track { display: block; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.water-track > span { display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width .25s ease-out; }
+.water-track.meter { height: 10px; margin: 10px 0 6px; }
+.water-track.meter > span { background: linear-gradient(90deg, #5fb3ff, var(--brand)); }
+.num-chip { min-width: 48px; text-align: center; }
+.water-fact { color: #fff; border: 0; background:
+  linear-gradient(160deg, rgba(8,58,120,.82), rgba(11,107,203,.72)), url(/agua-cliente.webp) center/cover; }
+.water-fact-k { color: #ffd66b; font-weight: 700; font-size: .85rem; }
+.water-fact-t { font-size: 1.15rem; font-weight: 700; line-height: 1.3; margin: 6px 0 10px; }
+.water-fact a { color: #fff; }
+.water-fact .tiny { opacity: .9; }
+.water-next { background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font-weight: 600; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .water-track > span { transition: none; } }
+.tiny { font-size: 0.76rem; }

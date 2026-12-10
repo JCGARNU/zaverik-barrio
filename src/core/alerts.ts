@@ -17,7 +17,7 @@ const OPEN_ORDER = "('scheduled','assigned','out_for_delivery')";
 
 export type AlertView = {
   id: string; customer_id: string; customer_name: string; customer_phone: string;
-  due_date: string; cycle_days: number; cycle_source: "declared" | "history";
+  due_date: string; cycle_days: number; cycle_source: "declared" | "history" | "household";
   usual_units: number | null; last_delivery: string | null; units_lent: number;
   neighborhood: string | null; street: string | null; ext_number: string | null;
   driver_id: string | null; driver_name: string | null;
@@ -30,12 +30,16 @@ export async function refreshAlerts(tx: Tx, business: Business, today: string): 
   await tx.query(
     `WITH hist AS (
        SELECT customer_id, max(delivery_date) AS last_date,
-              CASE WHEN count(*) >= 2 THEN round((max(delivery_date) - min(delivery_date))::numeric / (count(*) - 1))::int END AS avg_gap
+              CASE WHEN count(*) >= 2 THEN round((max(delivery_date) - min(delivery_date))::numeric / (count(*) - 1))::int END AS avg_gap,
+              (array_agg(units ORDER BY delivery_date DESC))[1] AS last_units
        FROM orders WHERE delivery_status IN ('delivered','partial') GROUP BY customer_id),
      c AS (
        SELECT cu.id,
-              coalesce(cu.reorder_days, h.avg_gap) AS cycle,
-              CASE WHEN cu.reorder_days IS NOT NULL THEN 'declared' ELSE 'history' END AS src,
+              coalesce(cu.reorder_days, h.avg_gap,
+                -- Sin hábito ni historial: litros de su pedido usual ÷ (personas × 2 L al día).
+                CASE WHEN cu.household_size IS NOT NULL THEN
+                  greatest(1, floor(coalesce(cu.usual_units, h.last_units, 1) * (SELECT coalesce(max(liters), 20) FROM products WHERE active AND returnable) / (cu.household_size * 2)))::int END) AS cycle,
+              CASE WHEN cu.reorder_days IS NOT NULL THEN 'declared' WHEN h.avg_gap IS NOT NULL THEN 'history' ELSE 'household' END AS src,
               greatest(h.last_date, CASE WHEN cu.reorder_days IS NOT NULL THEN (cu.habit_set_at AT TIME ZONE $3)::date END) AS base
        FROM customers cu LEFT JOIN hist h ON h.customer_id = cu.id)
      INSERT INTO reorder_alerts (business_id, customer_id, due_date, cycle_days, cycle_source)
