@@ -4,6 +4,8 @@ Plataforma de pedidos y entregas de garrafones para purificadoras de barrio en M
 Una sola app sirve la web móvil del cliente, el panel del dueño y (en el hito 2) la vista del repartidor.
 La identidad del comercio, usuarios, permisos y configuración quedan reutilizables para otros giros.
 
+**Demo pública (Zaverik Purificadora):** https://zaverik-purificadora.vercel.app/c/agua-clara · panel en `/panel`.
+
 **Estado: hito 1 · Primer pedido.** Un cliente abre el QR, consulta precios y reserva una ventana real;
 el dueño ve el mismo folio, precio y horario en su calendario.
 
