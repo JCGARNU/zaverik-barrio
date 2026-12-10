@@ -6,7 +6,7 @@ import { withBusiness } from "@/lib/db";
 import { COOKIE_OPTS } from "@/lib/http";
 import { businessFromSlug } from "@/lib/session";
 
-// Enlace privado: /c/:slug/acceso?o=FOLIO&k=TOKEN (un pedido) o ?t=TOKEN (todo el historial).
+// Enlace privado: /c/:slug/acceso?o=FOLIO&k=TOKEN (un pedido) o ?t=TOKEN (liga personal o etiqueta del garrafón).
 // Guarda el acceso en este celular y redirige sin dejar el token en la barra de direcciones.
 export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
@@ -30,7 +30,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
   if (t) {
     const customerId = await withBusiness(business.id, (tx) => customerFromToken(tx, t));
     if (customerId) {
-      const res = NextResponse.redirect(new URL(`/c/${slug}/mis-pedidos`, req.url));
+      const src = sp.get("src") === "etiqueta" ? "etiqueta" : "liga";
+      const res = NextResponse.redirect(new URL(`/c/${slug}?src=${src}`, req.url));
       res.cookies.set(customerCookie(slug), t, COOKIE_OPTS);
       return res;
     }

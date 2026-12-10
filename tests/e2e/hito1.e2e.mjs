@@ -23,7 +23,8 @@ await page.getByRole("link", { name: "Programar entrega" }).click();
 // 2) Domicilio
 await page.getByLabel("Nombre").fill("María López");
 await page.getByLabel("Teléfono (10 dígitos)").fill("55 9876 5432");
-await page.getByLabel("Colonia").selectOption({ label: "Centro" });
+await page.getByLabel("Código postal (opcional)").fill("62000");
+await page.getByRole("radio", { name: "Centro" }).click();
 await page.getByLabel("Calle").fill("Calle Juárez");
 await page.getByLabel("Número").fill("45");
 await page.getByLabel("Referencias (opcional)").fill("Casa amarilla");

@@ -6,11 +6,13 @@ export function hashToken(token: string): string {
 }
 
 /** Emite un token de acceso privado. Solo se guarda el hash; el token viaja en el enlace/cookie. */
-export async function issueCustomerToken(tx: Tx, businessId: string, customerId: string): Promise<string> {
+export async function issueCustomerToken(
+  tx: Tx, businessId: string, customerId: string, kind: "web" | "link" | "label" = "web",
+): Promise<string> {
   const token = randomBytes(24).toString("base64url");
   await tx.query(
-    "INSERT INTO customer_tokens (business_id, customer_id, token_hash) VALUES ($1, $2, $3)",
-    [businessId, customerId, hashToken(token)]);
+    "INSERT INTO customer_tokens (business_id, customer_id, token_hash, kind) VALUES ($1, $2, $3, $4)",
+    [businessId, customerId, hashToken(token), kind]);
   return token;
 }
 
@@ -33,13 +35,14 @@ export function normalizePhone(raw: string): string {
 
 export type CustomerProfile = {
   id: string; name: string; phone: string;
+  units_lent: number; usual_units: number | null; reorder_days: number | null;
   addresses: { id: string; label: string; street: string; ext_number: string; neighborhood_id: string; neighborhood: string; refs: string | null }[];
   lastOrder: { items: { productId: string; qty: number }[]; empties: number; paymentMethod: string; addressId: string } | null;
 };
 
 /** Datos habituales del cliente con acceso privado (para repetir sin volver a capturar). */
 export async function customerProfile(tx: Tx, customerId: string): Promise<CustomerProfile | null> {
-  const { rows: c } = await tx.query("SELECT id, name, phone FROM customers WHERE id = $1", [customerId]);
+  const { rows: c } = await tx.query("SELECT id, name, phone, units_lent, usual_units, reorder_days FROM customers WHERE id = $1", [customerId]);
   if (!c[0]) return null;
   const { rows: addresses } = await tx.query(
     `SELECT a.id, a.label, a.street, a.ext_number, a.neighborhood_id, n.name AS neighborhood, a.refs

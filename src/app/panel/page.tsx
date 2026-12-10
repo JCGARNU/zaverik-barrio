@@ -1,20 +1,12 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { calendarForDate, dashboardSummary } from "@/core/calendar";
-import { SESSION_COOKIE } from "@/lib/auth";
 import { withBusiness } from "@/lib/db";
 import { addDays, CANAL, ESTADO_ENTREGA, ESTADO_PAGO, fechaRelativa, localNow, mxn, PAGO, ventana } from "@/lib/format";
 import { requireStaff } from "@/lib/session";
 import Refresher from "./refresher";
+import PanelHeader from "@/components/panel-header";
 
 export const dynamic = "force-dynamic";
-
-async function logout() {
-  "use server";
-  (await cookies()).delete(SESSION_COOKIE);
-  redirect("/panel/login");
-}
 
 const statusClass: Record<string, string> = {
   delivered: "ok", cancelled: "bad", failed: "bad", partial: "warn", out_for_delivery: "brand", assigned: "", scheduled: "warn",
@@ -33,16 +25,7 @@ export default async function Panel({ searchParams }: { searchParams: Promise<{ 
 
   return (
     <div style={{ ["--brand" as string]: business.primary_color }}>
-      <header className="topbar noprint">
-        <div className="wrap wide">
-          <strong>{business.name}</strong>
-          <div className="row small">
-            <span>{session.name}</span>
-            <Link href="/panel/qr">QR</Link>
-            <form action={logout}><button className="btn sm ghost" style={{ color: "#fff" }}>Salir</button></form>
-          </div>
-        </div>
-      </header>
+      <PanelHeader business={business} session={session} active="calendario" />
 
       <main className="wrap wide">
         <div className="kpis">

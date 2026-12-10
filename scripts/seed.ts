@@ -31,9 +31,9 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
       [b, name, email, role, pwd, phone ?? null]);
     return rows[0].id as string;
   }
-  async function hood(b: string, name: string, sort: number, windows: W[], fee = 0) {
+  async function hood(b: string, name: string, sort: number, windows: W[], fee = 0, cp: string | null = null) {
     const { rows } = await client.query(
-      `INSERT INTO neighborhoods (business_id, name, sort, delivery_fee_cents) VALUES ($1,$2,$3,$4) RETURNING id`, [b, name, sort, fee]);
+      `INSERT INTO neighborhoods (business_id, name, sort, delivery_fee_cents, postal_code) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [b, name, sort, fee, cp]);
     const id = rows[0].id as string;
     for (const w of windows) for (const d of w.weekdays) {
       await client.query(
@@ -48,9 +48,10 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [b, name, liters, price * 100, deposit * 100, returnable, sort]);
     return rows[0].id as string;
   }
-  async function customer(b: string, name: string, phone: string) {
+  async function customer(b: string, name: string, phone: string, lent = 0, via = "web", reorderDays: number | null = null) {
     const { rows } = await client.query(
-      `INSERT INTO customers (business_id, name, phone, privacy_accepted_at) VALUES ($1,$2,$3, now()) RETURNING id`, [b, name, phone]);
+      `INSERT INTO customers (business_id, name, phone, privacy_accepted_at, units_lent, created_via, reorder_days)
+       VALUES ($1,$2,$3, now(), $4, $5, $6) RETURNING id`, [b, name, phone, lent, via, reorderDays]);
     return rows[0].id as string;
   }
   async function address(b: string, c: string, street: string, num: string, hoodId: string, refs: string | null, label = "Casa") {
@@ -112,6 +113,7 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
   // ------------------------------------------------------------ Agua Clara
   const ac = await business("agua-clara", "Purificadora Agua Clara", "AC", "#0b6bcb", "5550101010",
     "Agua purificada a domicilio en tu colonia");
+  await client.query("UPDATE businesses SET whatsapp = '5550101010' WHERE id = $1", [ac]);
   await user(ac, "Ana Martínez (dueña)", "dueno@aguaclara.demo", "owner", "5550101010");
   const pedro = await user(ac, "Pedro Ramírez", "pedro@aguaclara.demo", "driver", "5550202020");
   const luis = await user(ac, "Luis Gómez", "luis@aguaclara.demo", "driver", "5550303030");
@@ -120,12 +122,12 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
   const centro = await hood(ac, "Centro", 1, [
     { weekdays: LS, start: "10:00", end: "12:00", maxOrders: 8, maxUnits: 20 },
     { weekdays: LS, start: "16:00", end: "18:00", maxOrders: 8, maxUnits: 20 },
-  ]);
+  ], 0, "62000");
   const flores = await hood(ac, "Las Flores", 2, [
     { weekdays: LV, start: "09:00", end: "11:00", maxOrders: 3, maxUnits: 8 },
     { weekdays: LV, start: "12:00", end: "14:00", maxOrders: 6, maxUnits: 15 },
     { weekdays: [...LV, 6], start: "17:00", end: "19:00", maxOrders: 6, maxUnits: 15 },
-  ]);
+  ], 0, "62230");
   const g20 = await product(ac, "Garrafón 20 litros", 20, 25, 80, true, 1);
   const g10 = await product(ac, "Garrafón 10 litros", 10, 18, 60, true, 2);
   await product(ac, "Paquete 12 botellas de 1 litro", 12, 70, 0, false, 3);
@@ -134,18 +136,18 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
     [ac, addDays(today, 10)]);
 
   // Clientes
-  const rosa = await customer(ac, "Rosa Hernández", "5551110001");     // con historial (caso de prueba de noviembre)
+  const rosa = await customer(ac, "Rosa Hernández", "5551110001", 2, "driver", 8);     // con historial (caso de prueba de noviembre)
   const rosaCasa = await address(ac, rosa, "Av. Hidalgo", "214", centro, "Portón verde junto a la farmacia");
-  const ernesto = await customer(ac, "Ernesto Ruiz", "5551110002");    // casa y negocio por separado
+  const ernesto = await customer(ac, "Ernesto Ruiz", "5551110002", 5, "driver", 4);    // casa y negocio por separado
   const ernestoCasa = await address(ac, ernesto, "Calle Jazmín", "18", flores, "Casa azul de dos pisos");
   const ernestoTienda = await address(ac, ernesto, "Calle Rosal", "5-B", flores, "Abarrotes Ruiz, cortina blanca", "Negocio");
   const lupita = await customer(ac, "Guadalupe Torres", "5551110003"); // sin historial
   const lupitaCasa = await address(ac, lupita, "Calle Morelos", "77", centro, null);
-  const carlos = await customer(ac, "Carlos Medina", "5551110004");    // con envase pendiente
+  const carlos = await customer(ac, "Carlos Medina", "5551110004", 2);    // con envase pendiente
   const carlosCasa = await address(ac, carlos, "Calle Tulipán", "9", flores, "Frente al parque");
-  const sofia = await customer(ac, "Sofía Vargas", "5551110005");
+  const sofia = await customer(ac, "Sofía Vargas", "5551110005", 1);
   const sofiaCasa = await address(ac, sofia, "Calle Allende", "301", centro, "Departamento 4");
-  const jorge = await customer(ac, "Jorge Castillo", "5551110006");
+  const jorge = await customer(ac, "Jorge Castillo", "5551110006", 3, "owner");
   const jorgeCasa = await address(ac, jorge, "Calle Gardenia", "40", flores, null);
   const elena = await customer(ac, "Elena Soto", "5551110007");
   const elenaCasa = await address(ac, elena, "Calle Orquídea", "12", flores, "Reja negra");
@@ -168,6 +170,12 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
   // Carlos: recibió 2 llenos y devolvió 1 vacío -> 1 envase del negocio en su poder (con depósito).
   await order({ ...base, c: carlos, a: carlosCasa, hoodId: flores, date: "2026-11-27", start: "17:00", qty: 2, empties: 1, deposit: 80,
     status: "delivered", pay: "cash", payStatus: "cash_received", channel: "web", source: "qr", driver: luis, delivered: 2, returned: 1 });
+
+  // Vecinos en lista de espera (colonias donde aún no se entrega).
+  for (const [phone, cp, col] of [["5552220001", "62290", "Jardines del Sur"], ["5552220002", "62290", "Jardines del Sur"],
+    ["5552220003", "62290", "Jardines del Sur"], ["5552220004", "62250", "Lomas de la Selva"]]) {
+    await client.query("INSERT INTO coverage_requests (business_id, phone, postal_code, colonia) VALUES ($1,$2,$3,$4)", [ac, phone, cp, col]);
+  }
 
   // Pedidos de hoy en distintos estados (si hoy hay ventanas: lunes a sábado).
   const wdToday = weekday(today);
@@ -206,7 +214,7 @@ export async function seed(client: pg.Client | pg.PoolClient, now = new Date()) 
   await order({ b: mv, c: mvC, a: mvA, hoodId: sanJuan, date: mvDate, start: "09:00", productId: mvG20, productName: "Garrafón 20 litros",
     liters: 20, price: 22, qty: 1, empties: 1, status: "scheduled", pay: "cash", payStatus: "pending", channel: "phone" });
 
-  return { agua: ac, manantial: mv, centro, flores, g20, g10, rosa, fullDate, today };
+  return { agua: ac, manantial: mv, centro, flores, g20, g10, rosa, pedro, luis, fullDate, today };
 }
 
 async function main() {

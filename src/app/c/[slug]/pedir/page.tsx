@@ -33,6 +33,7 @@ export default async function OrderPage({ params, searchParams }: {
       neighborhoods={data.neighborhoods}
       profile={data.profile ? {
         name: data.profile.name,
+        usualUnits: data.profile.usual_units ?? (data.profile.units_lent || null),
         addresses: data.profile.addresses,
         lastOrder: data.profile.lastOrder,
       } : null}

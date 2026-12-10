@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { fechaLarga, fechaRelativa, mxn, PAGO, ventana } from "@/lib/format";
+import ColoniaPicker from "@/components/colonia-picker";
 
 type Product = { id: string; name: string; liters: number; price_cents: number; returnable: boolean; deposit_cents: number };
-type Hood = { id: string; name: string; delivery_fee_cents: number };
+type Hood = { id: string; name: string; delivery_fee_cents: number; postal_code: string | null };
 type Address = { id: string; label: string; street: string; ext_number: string; neighborhood_id: string; neighborhood: string; refs: string | null };
 type Slot = { id: string; date: string; start_time: string; end_time: string; bookable: boolean; reason?: string;
   max_orders: number | null; reserved_orders: number; max_units: number | null; reserved_units: number };
@@ -14,7 +15,7 @@ type Quote = { subtotalCents: number; deliveryFeeCents: number; depositCents: nu
 type Props = {
   slug: string; businessName: string; phone: string | null; mode: "ahora" | "programar"; source: string; today: string;
   products: Product[]; neighborhoods: Hood[];
-  profile: { name: string; addresses: Address[]; lastOrder: { items: { productId: string; qty: number }[]; empties: number; paymentMethod: string; addressId: string } | null } | null;
+  profile: { name: string; usualUnits?: number | null; addresses: Address[]; lastOrder: { items: { productId: string; qty: number }[]; empties: number; paymentMethod: string; addressId: string } | null } | null;
 };
 
 const STEPS = ["Domicilio", "Producto", "Horario", "Pago", "Confirmar"];
@@ -49,7 +50,7 @@ export default function OrderWizard(p: Props) {
   const neighborhoodId = usingSaved ? saved.find((a) => a.id === addressId)?.neighborhood_id ?? "" : hoodId;
 
   // Producto
-  const initialQty = Object.fromEntries(p.products.map((pr, i) => [pr.id, last?.items.find((x) => x.productId === pr.id)?.qty ?? (last ? 0 : i === 0 ? 1 : 0)]));
+  const initialQty = Object.fromEntries(p.products.map((pr, i) => [pr.id, last?.items.find((x) => x.productId === pr.id)?.qty ?? (last ? 0 : i === 0 ? (p.profile?.usualUnits ?? 1) : 0)]));
   const [qty, setQty] = useState<Record<string, number>>(initialQty);
   const items = p.products.filter((pr) => (qty[pr.id] ?? 0) > 0).map((pr) => ({ productId: pr.id, qty: qty[pr.id] }));
   const returnable = p.products.reduce((a, pr) => a + (pr.returnable ? qty[pr.id] ?? 0 : 0), 0);
@@ -172,15 +173,8 @@ export default function OrderWizard(p: Props) {
                 <label htmlFor="t">Teléfono (10 dígitos)</label>
                 <input id="t" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </>)}
-              <label htmlFor="c">Colonia</label>
-              <select id="c" value={hoodId} onChange={(e) => setHoodId(e.target.value)}>
-                <option value="">Elige tu colonia</option>
-                {p.neighborhoods.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
-                <option value="none">Mi colonia no aparece</option>
-              </select>
-              {hoodId === "none" && (
-                <div className="alert">Por ahora no entregamos en otras colonias.{p.phone && <> Llámanos al <a href={`tel:${p.phone}`}>{p.phone}</a> y lo revisamos.</>}</div>
-              )}
+              <ColoniaPicker neighborhoods={p.neighborhoods} value={hoodId} onChange={setHoodId}
+                waitlist={{ slug: p.slug, phone: p.profile ? "" : phone, name: p.profile?.name ?? name }} />
               <div className="row">
                 <div className="grow"><label htmlFor="s">Calle</label><input id="s" autoComplete="address-line1" value={street} onChange={(e) => setStreet(e.target.value)} /></div>
                 <div style={{ width: 110 }}><label htmlFor="x">Número</label><input id="x" value={ext} onChange={(e) => setExt(e.target.value)} /></div>
