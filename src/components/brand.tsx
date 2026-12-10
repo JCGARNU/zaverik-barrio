@@ -132,3 +132,17 @@ export function Icon({ name, size = 18, label }: { name: keyof typeof PATHS | st
     </svg>
   );
 }
+
+/**
+ * Foto de una clienta contenta (Unsplash, licencia libre para uso comercial; imagen ilustrativa).
+ * Va en la portada, en la vista del cliente y en el inicio de sesión.
+ */
+export function CustomerPhoto({ size = 170, caption }: { size?: number; caption?: string }) {
+  return (
+    <figure className="cust-photo" style={{ width: size }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/clienta.webp" alt="Clienta sonriente" width={size} height={size} loading="eager" />
+      {caption && <figcaption><span aria-hidden="true">★★★★★</span> {caption}</figcaption>}
+    </figure>
+  );
+}

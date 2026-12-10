@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DeliveryScene, HappyCustomer, Icon, Wordmark } from "@/components/brand";
+import { DeliveryScene, CustomerPhoto, Icon, Wordmark } from "@/components/brand";
 
 export default function Home() {
   return (
@@ -11,7 +11,7 @@ export default function Home() {
           <p style={{ opacity: 0.9, margin: 0 }}>Tus clientes piden desde el celular, tú ves todo en tu calendario y tu repartidor sabe a dónde ir.</p>
           <div className="hero-body">
             <div className="hero-copy small" style={{ opacity: 0.85 }}>Demo con datos ficticios</div>
-            <div className="hero-art" aria-hidden="true"><HappyCustomer size={200} accent="#ffffff" /></div>
+            <div className="hero-art"><CustomerPhoto size={200} caption="Pido con un toque" /></div>
           </div>
         </div>
       </section>

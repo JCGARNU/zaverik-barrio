@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { hashPassword, SESSION_COOKIE, signSession, verifyPassword } from "@/lib/auth";
 import { withPublic } from "@/lib/db";
 import { COOKIE_OPTS } from "@/lib/http";
-import { HappyCustomer, Wordmark } from "@/components/brand";
+import { CustomerPhoto, Wordmark } from "@/components/brand";
 
 // Hash ficticio para igualar el tiempo de respuesta cuando el correo no existe.
 const DUMMY = hashPassword("zaverik-dummy");
@@ -32,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <h1 style={{ margin: "12px 0 4px" }}>Entrar</h1>
               <div className="small" style={{ opacity: 0.9 }}>Dueño, encargado o repartidor</div>
             </div>
-            <div className="hero-art" aria-hidden="true"><HappyCustomer size={150} accent="#ffffff" /></div>
+            <div className="hero-art"><CustomerPhoto size={140} /></div>
           </div>
         </div>
       </section>

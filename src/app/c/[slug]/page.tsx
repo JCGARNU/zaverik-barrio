@@ -5,7 +5,7 @@ import { listNeighborhoods, listProducts } from "@/core/business";
 import { customerProfile } from "@/core/customers";
 import { listOrdersForCustomer } from "@/core/orders";
 import { quote } from "@/core/quote";
-import { BusinessLogo, HappyCustomer, Icon } from "@/components/brand";
+import { BusinessLogo, CustomerPhoto, Icon } from "@/components/brand";
 import { withBusiness } from "@/lib/db";
 import { ESTADO_ENTREGA, fechaRelativa, localNow, mxn, ventana } from "@/lib/format";
 import { businessFromSlug, currentCustomerId } from "@/lib/session";
@@ -91,7 +91,7 @@ export default async function BusinessHome({ params, searchParams }: {
                 </>
               )}
             </div>
-            <div className="hero-art" aria-hidden="true"><HappyCustomer size={170} accent="#ffffff" /></div>
+            <div className="hero-art"><CustomerPhoto size={150} /></div>
           </div>
         </div>
       </section>
