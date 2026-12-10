@@ -17,7 +17,7 @@ CREATE TABLE businesses (
   timezone        text NOT NULL DEFAULT 'America/Mexico_City',
   folio_prefix    text NOT NULL CHECK (folio_prefix ~ '^[A-Z]{2,4}$'),
   folio_seq       integer NOT NULL DEFAULT 1000,
-  settings        jsonb NOT NULL DEFAULT '{}'::jsonb,    -- reglas configurables (ver src/core/settings.ts)
+  settings        jsonb NOT NULL DEFAULT '{}'::jsonb,    -- reglas configurables (ver src/core/business.ts)
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 
