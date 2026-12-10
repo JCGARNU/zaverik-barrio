@@ -248,6 +248,16 @@ export async function confirmOrder(tx: Tx, business: Business, input: ConfirmOrd
      input.channel, input.source?.slice(0, 40) ?? null, key,
      input.actor.type === "user" ? input.actor.id : null, input.notes?.slice(0, 500) ?? null]);
   const orderId = o[0].id;
+  // Repartidor predeterminado: quien dio de alta al cliente; si no, el que atiende la colonia.
+  // El dueño puede cambiarlo después desde "Pedidos de hoy".
+  const { rows: drv } = await tx.query(
+    `SELECT coalesce(
+       (SELECT u.id FROM customers c JOIN app_users u ON u.id = c.registered_by WHERE c.id = $1 AND u.role = 'driver' AND u.active),
+       (SELECT u.id FROM addresses a JOIN neighborhoods n ON n.id = a.neighborhood_id JOIN app_users u ON u.id = n.driver_id
+          WHERE a.id = $2 AND u.active)) AS driver_id`, [customerId, addressId]);
+  if (drv[0]?.driver_id) {
+    await tx.query("UPDATE orders SET driver_id = $2, delivery_status = 'assigned' WHERE id = $1", [orderId, drv[0].driver_id]);
+  }
   for (const l of q.lines) {
     await tx.query(
       `INSERT INTO order_items (business_id, order_id, product_id, name, liters, unit_price_cents, deposit_cents, qty)

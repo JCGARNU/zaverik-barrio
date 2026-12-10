@@ -19,6 +19,8 @@ beforeAll(async () => {
   ids = await resetDb();
   agua = await loadBusiness("agua-clara");
   manantial = await loadBusiness("manantial");
+  // Estas pruebas cubren "tomar pedido": sin repartidor por colonia, los pedidos nuevos llegan sin asignar.
+  await admin((c) => c.query("UPDATE neighborhoods SET driver_id = NULL"));
 });
 afterAll(async () => { await pool().end(); });
 

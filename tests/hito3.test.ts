@@ -106,8 +106,26 @@ describe("repartidores y asignación", () => {
     expect(list.map((d) => d.name)).toEqual(expect.arrayContaining(["Toño Díaz", "Pedro Ramírez", "Luis Gómez"]));
   });
 
+  it("el pedido se asigna solo: al repartidor que registró al cliente, si no al de la colonia", async () => {
+    const reg = await admin(async (c) => (await c.query(
+      `INSERT INTO customers (business_id, name, phone, registered_by, created_via) VALUES ($1, 'De Luis', '5557770010', $2, 'driver') RETURNING id`,
+      [agua.id, ids.luis])).rows[0].id);
+    const byLuis = await newOrder("5557770010", "De Luis");      // vive en Centro (colonia de Pedro), pero lo registró Luis
+    expect(byLuis.customer_id).toBe(reg);
+    const web = await newOrder("5557770011", "Llegó por QR");    // sin repartidor que lo registrara: el de la colonia
+    const st = await admin(async (c) => (await c.query("SELECT id, driver_id, delivery_status FROM orders WHERE id = ANY($1)", [[byLuis.id, web.id]])).rows);
+    expect(st.find((r: any) => r.id === byLuis.id)).toMatchObject({ driver_id: ids.luis, delivery_status: "assigned" });
+    expect(st.find((r: any) => r.id === web.id)).toMatchObject({ driver_id: ids.pedro, delivery_status: "assigned" });
+    // El dueño lo puede cambiar
+    await withBusiness(agua.id, (tx) => assignOrder(tx, agua, byLuis.id, ids.pedro, ids.pedro));
+    const after = await admin(async (c) => (await c.query("SELECT driver_id FROM orders WHERE id=$1", [byLuis.id])).rows[0]);
+    expect(after.driver_id).toBe(ids.pedro);
+  });
+
   it("los pendientes de asignar sugieren al repartidor de la colonia y se asignan con un toque", async () => {
+    await admin((c) => c.query("UPDATE neighborhoods SET driver_id = NULL WHERE id = $1", [ids.centro]));
     const order = await newOrder("5557770002");
+    await admin((c) => c.query("UPDATE neighborhoods SET driver_id = $2 WHERE id = $1", [ids.centro, ids.pedro]));
     const pend = await withBusiness(agua.id, (tx) => listUnassigned(tx, today));
     const p = pend.find((o) => o.id === order.id)!;
     expect(p.suggested_driver_id).toBe(ids.pedro);
