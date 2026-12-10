@@ -91,7 +91,7 @@ export default async function BusinessHome({ params, searchParams }: {
                 </>
               )}
             </div>
-            <div className="hero-art"><CustomerPhoto size={150} /></div>
+            <div className="hero-art"><CustomerPhoto size={150} photo="cliente" /></div>
           </div>
         </div>
       </section>
