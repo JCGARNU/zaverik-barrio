@@ -83,7 +83,7 @@ db/migrations/    SQL versionado            scripts/         migrate, seed
 
 1. Crear proyecto Postgres (Supabase) y obtener la cadena de conexión directa (migraciones) y la de pooler en modo transacción (app).
 2. `DATABASE_ADMIN_URL=<directa> npm run db:migrate` y, solo para la demo, `npm run db:seed`.
-3. En Vercel: importar el repositorio y definir `DATABASE_URL` (pooler), `APP_SECRET` (32+ caracteres aleatorios) y `PUBLIC_BASE_URL`.
+3. En Vercel: importar el repositorio y definir `DATABASE_URL` (pooler), `APP_SECRET` (32+ caracteres aleatorios) y `PUBLIC_BASE_URL`. Copia el host del pooler tal cual lo muestra Supabase en **Connect** (puede ser `aws-0`, `aws-1` o `aws-2`); con un host equivocado sale "tenant/user not found".
 4. Verificar `/c/agua-clara` y `/panel`, e imprimir el QR desde `/panel/qr`.
 
 La app ejecuta `SET LOCAL ROLE barrio_app` dentro de cada transacción, compatible con el pooler en modo transacción.
